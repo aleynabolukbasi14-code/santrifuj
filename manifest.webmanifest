@@ -1,0 +1,16 @@
+{
+  "name": "Santrifüj Kontrol · Saha Lab Kiti",
+  "short_name": "Santrifüj",
+  "description": "ESP32-S3 tabanlı taşınabilir santrifüj için BLE kontrol uygulaması (çevrimdışı)",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e1316",
+  "theme_color": "#0e1316",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

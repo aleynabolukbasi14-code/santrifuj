@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1316">
+<title>Saha Lab Kiti · Santrifüj Kontrol</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Santrifüj">
+<style>
+  :root{
+    --bg:#0e1316; --panel:#151c21; --panel2:#1b242a; --line:#26323a;
+    --text:#e6edf0; --muted:#8a9aa3; --accent:#35c9a8; --accent-d:#1f8a73;
+    --ref:#8fb3ff; --warn:#f2b544; --bad:#ef5b5b; --ok:#4fd18b;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  .num{font-variant-numeric:tabular-nums}
+  header{position:sticky;top:0;z-index:5;background:rgba(14,19,22,.94);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+  header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:450}
+  .spacer{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;
+    background:var(--panel2);border:1px solid var(--line);font-size:13px;color:var(--muted);white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .pill.on .dot{background:var(--ok)} .pill.on{color:var(--text)}
+  .pill.warn .dot{background:var(--warn)} .pill.bad .dot{background:var(--bad)}
+  button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);padding:9px 14px}
+  button:hover:not(:disabled){border-color:#3a4a55}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#04211a;font-weight:650}
+  button.danger{background:var(--bad);border-color:var(--bad);color:#2a0505;font-weight:700}
+  button.ghost{background:transparent}
+  main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr}
+  @media(min-width:960px){main{grid-template-columns:1.05fr .95fr;align-items:start}
+    .live-col{position:sticky;top:76px}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:600}
+  .stack{display:grid;gap:16px}
+  /* canlı gösterge */
+  .state{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .state .label{font-size:15px;font-weight:600}
+  .big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .big .rpm{font-size:64px;font-weight:700;line-height:1;letter-spacing:-1px}
+  .big .unit{color:var(--muted);font-size:16px}
+  .big .tgt{color:var(--muted);font-size:15px;margin-left:auto}
+  .bar{position:relative;height:10px;background:var(--panel2);border-radius:99px;margin:14px 0 4px;overflow:visible}
+  .bar .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent);border-radius:99px;transition:width .2s}
+  .bar .mark{position:absolute;top:-4px;width:2px;height:18px;background:var(--ref);left:0}
+  .bar .res{position:absolute;top:0;bottom:0;background:rgba(242,181,68,.18);border-radius:2px}
+  .scale{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
+  .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  @media(max-width:520px){.kv{grid-template-columns:repeat(2,1fr)}}
+  .kv div{background:var(--panel2);border-radius:10px;padding:10px}
+  .kv b{display:block;font-size:20px;font-weight:650}
+  .kv span{font-size:12px;color:var(--muted)}
+  .time{margin-top:14px}
+  .time .row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .time .row b{color:var(--text);font-size:22px}
+  .tbar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden}
+  .tbar div{height:100%;width:0;background:var(--ref);transition:width .3s}
+  canvas{width:100%;height:190px;display:block;margin-top:14px;background:var(--panel2);border-radius:10px}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;background:var(--accent)}
+  .legend i.ref{background:repeating-linear-gradient(90deg,var(--ref) 0 4px,transparent 4px 7px)}
+  .alert{border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px;display:none}
+  .alert.show{display:block}
+  .alert.bad{background:rgba(239,91,91,.12);border:1px solid rgba(239,91,91,.5)}
+  .alert.warn{background:rgba(242,181,68,.10);border:1px solid rgba(242,181,68,.45)}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .controls button{padding:15px;font-size:17px}
+  /* ayarlar */
+  .field{margin-bottom:18px}
+  .field:last-child{margin-bottom:0}
+  .field > label,.lbl{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;margin-bottom:8px}
+  .lbl em{font-style:normal;color:var(--muted);font-weight:450;font-size:13px}
+  .hint{color:var(--muted);font-size:13px;margin-top:6px}
+  .hint.w{color:var(--warn)}
+  input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+  input[type=number],input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:10px 12px;font:inherit;font-variant-numeric:tabular-nums}
+  input:focus{outline:2px solid var(--accent-d);outline-offset:0}
+  input:disabled{opacity:.5}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pair label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+  .seg button{flex:1;border:0;background:transparent;padding:8px 6px;font-size:14px;border-radius:8px;color:var(--muted)}
+  .seg button.on{background:var(--line);color:var(--text);font-weight:600}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chips button{padding:5px 11px;font-size:13px;border-radius:99px}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+  .check input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);flex:none}
+  .summary{background:var(--panel2);border-radius:10px;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px;color:var(--muted)}
+  .summary b{display:block;color:var(--text);font-size:17px}
+  details{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+  summary{cursor:pointer;color:var(--muted);font-size:14px}
+  .presets{display:flex;gap:6px;flex-wrap:wrap}
+  .preset{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--panel2);overflow:hidden}
+  .preset button{border:0;border-radius:0;background:transparent;padding:6px 10px;font-size:13px}
+  .preset button.x{color:var(--muted);padding:6px 9px 6px 2px}
+  .log{max-height:220px;overflow:auto;font-size:13px;margin:0;padding:0;list-style:none}
+  .log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+  .log li time{color:var(--muted);flex:none}
+  .log li.bad{color:#ffb3b3} .log li.warn{color:#ffd98a}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:12px;color:var(--muted);margin-bottom:12px}
+  @media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stats b{display:block;color:var(--text);font-size:16px}
+  .demo-tools{display:none;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .demo-tools.show{display:flex}
+  .demo-tools button{font-size:13px;padding:6px 10px}
+  .muted{color:var(--muted)}
+  .row-btns{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Santrifüj Kontrol<small id="subT">Saha Lab Kiti · ESP32-S3 · BLE (çevrimdışı)</small></h1>
+  <div class="spacer"></div>
+  <span class="pill" id="pConn"><span class="dot"></span><span id="pConnT">Bağlı değil</span></span>
+  <span class="pill" id="pBat"><span class="dot"></span><span id="pBatT" class="num">— V</span></span>
+  <span class="pill" id="pLid"><span class="dot"></span><span id="pLidT">Kapak —</span></span>
+  <button class="primary" id="btnConnect">Cihaza bağlan</button>
+  <button id="btnDemo">Demo modu</button>
+  <button id="btnInstall" style="display:none">Uygulamayı yükle</button>
+</header>
+
+<main>
+  <!-- CANLI -->
+  <section class="live-col stack">
+    <div class="card">
+      <div class="state">
+        <span class="pill" id="pState"><span class="dot"></span><span id="stateT" class="label">Bekleniyor</span></span>
+        <span class="pill" id="pLoop" style="display:none">Açık çevrim</span>
+        <span class="pill" id="pKeep" style="display:none">Bağlantı kopsa da sürer</span>
+      </div>
+      <div class="big">
+        <span class="rpm num" id="vRpm">0</span><span class="unit">RPM</span>
+        <span class="tgt num" id="vTgt">Hedef —</span>
+      </div>
+      <div class="bar" id="rpmBar">
+        <div class="res" id="resBand" title="Tahmini rezonans bölgesi (~720 RPM)"></div>
+        <div class="fill" id="rpmFill"></div>
+        <div class="mark" id="rpmMark"></div>
+      </div>
+      <div class="scale num"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span></div>
+
+      <div class="kv">
+        <div><b class="num" id="vRcf">0</b><span>RCF ×g (r<sub>ort</sub>)</span></div>
+        <div><b class="num" id="vRcfMax">0</b><span>RCF ×g (tüp tabanı)</span></div>
+        <div><b class="num" id="vDuty">0</b><span>PWM görev oranı %</span></div>
+        <div><b class="num" id="vTemp">—</b><span>Sürücü sıcaklığı °C</span></div>
+      </div>
+
+      <div class="time">
+        <div class="row"><span>Kalan süre</span><span class="muted" id="tNote"></span></div>
+        <div class="row" style="margin-bottom:8px"><b class="num" id="vRemain">--:--</b><span class="num" id="vElapsed"></span></div>
+        <div class="tbar"><div id="tFill"></div></div>
+      </div>
+
+      <canvas id="chart"></canvas>
+      <div class="legend"><span><i></i>Ölçülen devir</span><span><i class="ref"></i>Referans (rampa)</span><span class="muted">En fazla son 2 dk</span></div>
+
+      <div class="alert bad" id="errBox"></div>
+      <div class="alert warn" id="warnBox"></div>
+
+      <div class="controls">
+        <button class="primary" id="btnStart" disabled>Başlat</button>
+        <button class="danger" id="btnStop" disabled>Durdur (fren)</button>
+      </div>
+      <div class="row-btns" style="margin-top:10px">
+        <button class="ghost" id="btnClear" style="display:none">Hatayı temizle</button>
+      </div>
+      <div class="demo-tools" id="demoTools">
+        <span class="muted" style="font-size:13px;align-self:center">Demo testleri:</span>
+        <button data-demo="lid">Kapağı aç / kapat</button>
+        <button data-demo="drop">Bağlantıyı kopar</button>
+        <button data-demo="batt">Bataryayı düşür</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- AYARLAR -->
+  <section class="stack">
+    <div class="card" id="settingsCard">
+      <h2>Çevrim ayarları</h2>
+
+      <div class="field">
+        <div class="lbl">Hedef devir <em class="num" id="rpmRangeT">300–2000 RPM</em></div>
+        <input type="range" id="sRpm" min="300" max="2000" step="10">
+        <div class="pair" style="margin-top:6px">
+          <div><label for="nRpm">Devir (RPM)</label><input type="number" id="nRpm" min="300" max="2000" step="10" inputmode="numeric"></div>
+          <div><label for="nRcf">RCF ×g (r<sub>ort</sub>)</label><input type="number" id="nRcf" min="1" step="1" inputmode="numeric"></div>
+        </div>
+        <div class="hint num" id="rcfHint"></div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">Çalışma süresi</div>
+        <div class="pair">
+          <div><label for="nMin">Dakika</label><input type="number" id="nMin" min="0" max="99" step="1" inputmode="numeric"></div>
+          <div><label for="nSec">Saniye</label><input type="number" id="nSec" min="0" max="59" step="5" inputmode="numeric"></div>
+        </div>
+        <div class="chips" id="durChips">
+          <button data-m="1">1 dk</button><button data-m="2">2 dk</button><button data-m="5">5 dk</button>
+          <button data-m="10">10 dk</button><button data-m="15">15 dk</button><button data-m="30">30 dk</button>
+        </div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="cFromTarget">
+          <span>Süreyi hedef devire ulaşınca başlat <span class="muted">(laboratuvar santrifüjlerindeki gibi; kapalıysa süre Başlat'a basınca işler)</span></span></label>
+      </div>
+
+      <div class="field">
+        <div class="lbl">Hızlanma (rampa) <em class="num" id="accT"></em></div>
+        <div class="seg" id="accSeg">
+          <button data-v="100">Yumuşak</button><button data-v="250">Normal</button><button data-v="400">Hızlı</button>
+        </div>
+        <input type="range" id="sAcc" min="50" max="500" step="10" style="margin-top:6px">
+        <div class="hint num" id="accHint"></div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">Yavaşlama / durdurma <em class="num" id="decT"></em></div>
+        <div class="seg" id="stopSeg">
+          <button data-v="0">Kontrollü rampa</button><button data-v="1">Dinamik fren</button><button data-v="2">Serbest</button>
+        </div>
+        <div id="decWrap"><input type="range" id="sDec" min="50" max="500" step="10" style="margin-top:6px"></div>
+        <div class="hint" id="decHint"></div>
+      </div>
+
+      <div class="summary" id="summary"></div>
+
+      <details>
+        <summary>Gelişmiş ayarlar</summary>
+        <div style="margin-top:12px" class="field">
+          <label class="check"><input type="checkbox" id="cKeep">
+            <span>Bağlantı kaybında çevrimi tamamla <span class="muted">(kapalıysa bağlantı koptuğunda cihaz motoru durdurur; kapak, acil durdurma ve düşük batarya korumaları her durumda çalışır)</span></span></label>
+        </div>
+        <div class="field">
+          <div class="lbl">Rotor yarıçapları <em>RCF hesabı için</em></div>
+          <div class="pair">
+            <div><label for="nRort">r<sub>ort</sub> (cm)</label><input type="number" id="nRort" min="1" max="20" step="0.1"></div>
+            <div><label for="nRmax">r<sub>max</sub> – tüp tabanı (cm)</label><input type="number" id="nRmax" min="1" max="20" step="0.1"></div>
+          </div>
+          <div class="hint">RCF = 1,118·10⁻⁵ · r(cm) · n² (Denk. 2). Varsayılanlar öneri dosyasındaki 45° sabit açılı rotordan.</div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Kayıtlı programlar</h2>
+      <div class="presets" id="presets"></div>
+      <div class="pair" style="margin-top:12px;grid-template-columns:1fr auto">
+        <input type="text" id="presetName" placeholder="Program adı (ör. Kaolin 5 dk)" maxlength="40">
+        <button id="btnSavePreset">Kaydet</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Kayıt ve bağlantı istatistikleri</h2>
+      <div class="stats">
+        <div><b class="num" id="stRx">0</b>Alınan paket</div>
+        <div><b class="num" id="stLoss">0 %</b>Paket kaybı</div>
+        <div><b class="num" id="stHz">—</b>Telemetri (Hz)</div>
+        <div><b class="num" id="stLat">—</b>Komut gecikmesi (ms)</div>
+      </div>
+      <ul class="log" id="log"></ul>
+      <div class="row-btns" style="margin-top:12px">
+        <button id="btnCsv">Telemetriyi CSV indir</button>
+        <button class="ghost" id="btnResetLog">Kaydı sıfırla</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ========= Protokol (ESP32-S3 yazılımıyla birebir aynı olmalı) =========
+   Servis  : 6e7a1c20-5b3f-4d8e-9a41-2f0c7d3b9a10
+   KOMUT   : 6e7a1c21-...  (write)   SET[10B] / START[5B] / STOP[1B] / CLEAR[1B]
+   TELEMETRİ: 6e7a1c22-... (notify, 20 bayt, little-endian)
+     0 u16 seq | 2 u32 t_ms | 6 u8 durum | 7 u8 bayraklar | 8 u16 n_ref | 10 u16 n
+     12 u16 kalan_s (0xFFFF = sayaç başlamadı) | 14 u16 Vbat mV | 16 i16 sıcaklık×10 (0x7FFF yok)
+     18 u8 görev % | 19 u8 hata kodu                                                         */
+const UUID = {
+  svc: "6e7a1c20-5b3f-4d8e-9a41-2f0c7d3b9a10",
+  cmd: "6e7a1c21-5b3f-4d8e-9a41-2f0c7d3b9a10",
+  tel: "6e7a1c22-5b3f-4d8e-9a41-2f0c7d3b9a10",
+};
+const OP = { SET: 1, START: 2, STOP: 3, CLEAR: 4 };
+const LIM = { rpmMin: 300, rpmMax: 2000, accMin: 50, accMax: 500, durMax: 99 * 60 + 59 };
+const K_RCF = 1.1182e-5;            // (2π/60)² / g / 100
+const RES_RPM = 720;               // f_n ≈ 12 Hz → ≈720 RPM (öneri, Bölüm 2.2.4)
+const STATES = ["Hazır", "Hızlanıyor", "Sabit devirde", "Yavaşlıyor", "Duruyor · kapak kilitli"];
+const ERRS = {
+  1: "Kapak çalışma sırasında açıldı. Motor frenlendi.",
+  2: "Batarya gerilimi 6,4 V altına düştü. Çevrim durduruldu.",
+  3: "Sürücü sıcaklığı 70 °C'yi aştı. Çevrim durduruldu.",
+  4: "Bağlantı koptu. Cihaz güvenli durdurma uyguladı.",
+  5: "Rotor dönmüyor. Motor, sürücü bağlantısı veya acil durdurma anahtarını kontrol edin.",
+  6: "Dengesizlik / aşırı titreşim algılandı. Tüpleri yeniden tartın.",
+  7: "Hedef devire ulaşılamadı. Batarya veya motor yetersiz olabilir.",
+  8: "Aşırı devir algılandı (> 2200 RPM). Fren uygulandı.",
+  9: "Kapak açık, çevrim başlatılamadı.",
+  10: "Acil durdurma etkin; motor beslemesi kesik.",
+  11: "Batarya düşük, çevrim başlatılamadı.",
+};
+const F = { LID: 1, LOCK: 2, KEEP: 4, OPEN: 8, LOWB: 16, TIMER: 32, ESTOP: 64 };
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = (v, d = 0) => Number(v).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+/* ========= Ayarlar ========= */
+const DEFAULTS = { rpm: 1500, durS: 300, acc: 250, stopMode: 0, dec: 200, keep: false, fromTarget: true, rOrt: 5.7, rMax: 9.3 };
+let cfg = Object.assign({}, DEFAULTS, store.get("sl_cfg", {}));
+const rcf = (n, r) => K_RCF * r * n * n;
+const rpmFromRcf = (g, r) => Math.sqrt(g / (K_RCF * r));
+
+// Odaktaki alanın değerini kullanıcı yazarken ezme
+const setVal = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+function renderSettings(src) {
+  if (src !== "s") $("sRpm").value = cfg.rpm;
+  setVal("nRpm", cfg.rpm);
+  setVal("nRcf", Math.round(rcf(cfg.rpm, cfg.rOrt)));
+  $("rcfHint").textContent = `Tüp tabanında ≈ ${fmt(rcf(cfg.rpm, cfg.rMax))} ×g · sıvı merkezinde ≈ ${fmt(rcf(cfg.rpm, cfg.rOrt))} ×g`;
+  setVal("nMin", Math.floor(cfg.durS / 60)); setVal("nSec", cfg.durS % 60);
+  $("cFromTarget").checked = cfg.fromTarget;
+  $("cKeep").checked = cfg.keep;
+  setVal("nRort", cfg.rOrt); setVal("nRmax", cfg.rMax);
+
+  $("sAcc").value = cfg.acc;
+  $("accT").textContent = `${cfg.acc} RPM/s`;
+  [...$("accSeg").children].forEach(b => b.classList.toggle("on", +b.dataset.v === cfg.acc));
+  const tUp = cfg.rpm / cfg.acc;
+  let ah = `0 → ${fmt(cfg.rpm)} RPM: ${fmt(tUp, 1)} s.`;
+  let warnAcc = false;
+  if (cfg.rpm > RES_RPM) {
+    const tRes = 250 / cfg.acc; // 600–850 RPM bandı
+    ah += ` Rezonans bölgesinden (~${RES_RPM} RPM) geçiş ≈ ${fmt(tRes, 1)} s.`;
+    if (tRes > 2) { ah += " Yavaş geçiş gövde titreşimini artırabilir."; warnAcc = true; }
+  }
+  $("accHint").textContent = ah; $("accHint").classList.toggle("w", warnAcc);
+
+  [...$("stopSeg").children].forEach(b => b.classList.toggle("on", +b.dataset.v === cfg.stopMode));
+  $("decWrap").style.display = cfg.stopMode === 0 ? "" : "none";
+  $("sDec").value = cfg.dec;
+  $("decT").textContent = cfg.stopMode === 0 ? `${cfg.dec} RPM/s` : "";
+  $("decHint").textContent = [
+    `Rampa ile ${fmt(cfg.rpm)} → 300 RPM ${fmt((cfg.rpm - 300) / cfg.dec, 1)} s, ardından fren. Yavaş durdurma çökeltinin yeniden karışmasını azaltır.`,
+    "TB6612FNG kısa devre freni: en hızlı durma, ama çökelti çalkalanabilir.",
+    "Motor serbest bırakılır, rotor sürtünmeyle durur (en uzun süre). Kapak rotor durana kadar kilitli kalır.",
+  ][cfg.stopMode];
+
+  // Özet
+  const down = cfg.stopMode === 0 ? (cfg.rpm - 300) / cfg.dec + 1.5 : cfg.stopMode === 1 ? 3 : 15;
+  const total = (cfg.fromTarget ? tUp + cfg.durS : Math.max(cfg.durS, tUp)) + down;
+  const g = rcf(cfg.rpm, cfg.rOrt);
+  $("summary").innerHTML =
+    `<div><b class="num">≈ ${mmss(total)}</b>Toplam süre</div>` +
+    `<div><b class="num">${fmt(g)} ×g</b>RCF (r<sub>ort</sub>)</div>` +
+    `<div><b class="num">${fmt(g * cfg.durS / 60)}</b>RCF × süre (g·dk)</div>`;
+  store.set("sl_cfg", cfg);
+  updateButtons();
+}
+
+function bindSettings() {
+  $("sRpm").addEventListener("input", e => { cfg.rpm = +e.target.value; renderSettings("s"); });
+  $("nRpm").addEventListener("change", e => { cfg.rpm = clamp(Math.round((+e.target.value || LIM.rpmMin) / 10) * 10, LIM.rpmMin, LIM.rpmMax); renderSettings(); });
+  $("nRcf").addEventListener("change", e => {
+    const n = rpmFromRcf(Math.max(1, +e.target.value || 1), cfg.rOrt);
+    cfg.rpm = clamp(Math.round(n / 10) * 10, LIM.rpmMin, LIM.rpmMax); renderSettings();
+  });
+  const setDur = () => { cfg.durS = clamp((+$("nMin").value || 0) * 60 + (+$("nSec").value || 0), 5, LIM.durMax); renderSettings(); };
+  $("nMin").addEventListener("change", setDur); $("nSec").addEventListener("change", setDur);
+  $("durChips").addEventListener("click", e => { const m = e.target.dataset.m; if (m) { cfg.durS = m * 60; renderSettings(); } });
+  $("cFromTarget").addEventListener("change", e => { cfg.fromTarget = e.target.checked; renderSettings(); });
+  $("cKeep").addEventListener("change", e => { cfg.keep = e.target.checked; renderSettings(); });
+  $("accSeg").addEventListener("click", e => { const v = e.target.dataset.v; if (v) { cfg.acc = +v; renderSettings(); } });
+  $("sAcc").addEventListener("input", e => { cfg.acc = +e.target.value; renderSettings(); });
+  $("stopSeg").addEventListener("click", e => { const v = e.target.dataset.v; if (v !== undefined) { cfg.stopMode = +v; renderSettings(); } });
+  $("sDec").addEventListener("input", e => { cfg.dec = +e.target.value; renderSettings(); });
+  $("nRort").addEventListener("change", e => { cfg.rOrt = clamp(+e.target.value || DEFAULTS.rOrt, 1, 20); renderSettings(); });
+  $("nRmax").addEventListener("change", e => { cfg.rMax = clamp(+e.target.value || DEFAULTS.rMax, 1, 20); renderSettings(); });
+}
+
+function lockSettings(locked) {
+  $("settingsCard").querySelectorAll("input,button").forEach(el => el.disabled = locked);
+  document.querySelectorAll("#presets button").forEach(el => el.disabled = locked);
+  $("btnSavePreset").disabled = locked;
+}
+
+/* ========= Programlar ========= */
+const PRESET_DEFAULTS = [
+  { name: "Kaolin çöktürme · 2000 RPM 5 dk", rpm: 2000, durS: 300, acc: 250, stopMode: 0, dec: 150, fromTarget: true },
+  { name: "Hızlı çöktürme · 1500 RPM 2 dk", rpm: 1500, durS: 120, acc: 250, stopMode: 0, dec: 250, fromTarget: true },
+  { name: "T2 kararlılık · 2000 RPM 3 dk", rpm: 2000, durS: 180, acc: 250, stopMode: 1, dec: 250, fromTarget: true },
+];
+let presets = store.get("sl_presets", PRESET_DEFAULTS);
+function renderPresets() {
+  const box = $("presets"); box.innerHTML = "";
+  presets.forEach((p, i) => {
+    const el = document.createElement("span"); el.className = "preset";
+    const a = document.createElement("button"); a.textContent = p.name;
+    a.onclick = () => { Object.assign(cfg, { rpm: p.rpm, durS: p.durS, acc: p.acc, stopMode: p.stopMode, dec: p.dec, fromTarget: p.fromTarget }); renderSettings(); addLog(`Program yüklendi: ${p.name}`); };
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.title = "Sil";
+    x.onclick = () => { presets.splice(i, 1); store.set("sl_presets", presets); renderPresets(); };
+    el.append(a, x); box.append(el);
+  });
+  if (!presets.length) box.innerHTML = '<span class="muted" style="font-size:13px">Kayıtlı program yok.</span>';
+}
+$("btnSavePreset").onclick = () => {
+  const name = $("presetName").value.trim() || `${cfg.rpm} RPM · ${mmss(cfg.durS)}`;
+  presets.push({ name, rpm: cfg.rpm, durS: cfg.durS, acc: cfg.acc, stopMode: cfg.stopMode, dec: cfg.dec, fromTarget: cfg.fromTarget });
+  store.set("sl_presets", presets); $("presetName").value = ""; renderPresets();
+};
+
+/* ========= Kodlama ========= */
+function encSet(c) {
+  const dv = new DataView(new ArrayBuffer(10));
+  dv.setUint8(0, OP.SET); dv.setUint16(1, c.rpm, true); dv.setUint16(3, c.durS, true);
+  dv.setUint16(5, c.acc, true); dv.setUint16(7, c.dec, true);
+  dv.setUint8(9, (c.keep ? 1 : 0) | (c.fromTarget ? 2 : 0) | ((c.stopMode & 3) << 2));
+  return new Uint8Array(dv.buffer);
+}
+function encStart() {
+  const dv = new DataView(new ArrayBuffer(5));
+  dv.setUint8(0, OP.START); dv.setUint32(1, Math.floor(Date.now() / 1000), true);
+  return new Uint8Array(dv.buffer);
+}
+function decTel(dv) {
+  if (dv.byteLength < 20) return null;
+  const t16 = dv.getInt16(16, true);
+  return {
+    seq: dv.getUint16(0, true), tms: dv.getUint32(2, true), state: dv.getUint8(6), flags: dv.getUint8(7),
+    ref: dv.getUint16(8, true), rpm: dv.getUint16(10, true), remain: dv.getUint16(12, true),
+    vbat: dv.getUint16(14, true) / 1000, temp: t16 === 0x7fff ? null : t16 / 10,
+    duty: dv.getUint8(18), err: dv.getUint8(19),
+  };
+}
+
+/* ========= Bağlantı katmanı ========= */
+let link = null;        // { kind, send(bytes) }
+let tel = null;         // son telemetri
+let devTarget = null;   // cihaza gönderilen son ayar
+let sim = null;
+let bleDevice = null, manualDisconnect = false;
+
+async function sendCmd(bytes, label) {
+  if (!link) throw new Error("Bağlı değil");
+  const t0 = performance.now();
+  await link.send(bytes);
+  const dt = performance.now() - t0;
+  stats.lat.push(dt); if (stats.lat.length > 50) stats.lat.shift();
+  if (label) addLog(`${label} (yanıt ${fmt(dt)} ms)`);
+}
+
+async function connectBle() {
+  if (!navigator.bluetooth) {
+    addLog("Bu tarayıcı Web Bluetooth desteklemiyor. Android/Windows/macOS'ta Chrome veya Edge, iPhone'da Bluefy tarayıcısını kullanın.", "bad");
+    return;
+  }
+  try {
+    bleDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [UUID.svc] }, { namePrefix: "SahaLab" }], optionalServices: [UUID.svc],
+    });
+    bleDevice.addEventListener("gattserverdisconnected", onBleDisconnected);
+    await openGatt();
+  } catch (e) {
+    if (e && e.name !== "NotFoundError") addLog("Bağlantı hatası: " + e.message, "bad");
+  }
+}
+async function openGatt() {
+  setConn("warn", "Bağlanıyor…");
+  const server = await bleDevice.gatt.connect();
+  const svc = await server.getPrimaryService(UUID.svc);
+  const cmd = await svc.getCharacteristic(UUID.cmd);
+  const telC = await svc.getCharacteristic(UUID.tel);
+  let chain = Promise.resolve();
+  link = {
+    kind: "ble",
+    send: (b) => (chain = chain.then(() => cmd.writeValueWithResponse ? cmd.writeValueWithResponse(b) : cmd.writeValue(b))),
+  };
+  telC.addEventListener("characteristicvaluechanged", e => onTelemetry(e.target.value));
+  await telC.startNotifications();
+  manualDisconnect = false;
+  setConn("on", bleDevice.name || "SahaLab");
+  addLog(`Bağlandı: ${bleDevice.name || "cihaz"}`);
+  if (!tel || tel.state === 0) await pushSettings();
+  updateButtons();
+}
+async function onBleDisconnected() {
+  link = null; setConn("bad", "Bağlantı koptu"); updateButtons();
+  if (manualDisconnect) return;
+  const keep = tel && (tel.flags & F.KEEP) && tel.state > 0 && tel.state < 4;
+  addLog(keep ? "Bağlantı koptu. Cihaz çevrimi sürdürüyor; yeniden bağlanılıyor…" : "Bağlantı koptu. Cihaz motoru durduracak; yeniden bağlanılıyor…", "warn");
+  for (let i = 1; i <= 5; i++) {
+    await new Promise(r => setTimeout(r, 1000 * i));
+    try { await openGatt(); return; } catch {}
+  }
+  addLog("Yeniden bağlanılamadı. 'Cihaza bağlan' ile tekrar deneyin.", "bad");
+}
+
+/* ========= Wi-Fi bağlantısı (ESP-12F test kartı) =========
+   Sayfa kartın kendisinden (http://192.168.4.1) açıldıysa BLE yerine Wi-Fi kullanılır.
+   GET /t -> 20 baytlık telemetri (hex) · GET /c?h=<hex> -> komut. Protokol BLE ile aynı. */
+const ON_DEVICE = location.protocol === "http:" && !["localhost", "127.0.0.1", ""].includes(location.hostname);
+const toHex = (b) => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+function hexToDv(h) {
+  const u = new Uint8Array(h.length >> 1);
+  for (let i = 0; i < u.length; i++) u[i] = parseInt(h.substr(i * 2, 2), 16);
+  return new DataView(u.buffer);
+}
+let pollTimer = null;
+function connectWifi() {
+  let fails = 0, busy = false;
+  const l = {
+    kind: "wifi", online: false,
+    send: async (b) => {
+      const r = await fetch("/c?h=" + toHex(b), { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+    },
+  };
+  link = l; setConn("warn", "Bağlanıyor…"); updateButtons();
+  pollTimer = setInterval(async () => {
+    if (busy || link !== l || document.hidden) return; busy = true;   // gizli sekme karta yük bindirmesin
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 2000);
+    try {
+      const r = await fetch("/t", { cache: "no-store", signal: ctl.signal });
+      const h = (await r.text()).trim();
+      if (h.length < 40) throw new Error("kısa paket");
+      fails = 0;
+      if (!l.online) {
+        l.online = true; setConn("on", "SahaLab (Wi-Fi)"); addLog("Wi-Fi ile bağlandı.");
+        onTelemetry(hexToDv(h));
+        if (tel && tel.state === 0) await pushSettings();
+      } else onTelemetry(hexToDv(h));
+    } catch {
+      if (++fails === 4 && l.online) {
+        l.online = false; setConn("bad", "Bağlantı koptu"); updateButtons();
+        addLog("Wi-Fi bağlantısı koptu, yeniden deneniyor… (telefon hâlâ 'SahaLab' ağında mı?)", "warn");
+      }
+    } finally { clearTimeout(to); busy = false; }
+  }, 500);   // 2 Hz: ESP-12F tek iş parçacıklı; hedef ≥ 1 Hz
+}
+function disconnectWifi() {
+  clearInterval(pollTimer); pollTimer = null; link = null;
+  setConn("", "Bağlı değil"); updateButtons();
+}
+
+/* ========= Demo: sanal cihaz (gerçek yazılımla aynı kontrol mantığı) ========= */
+class SimDevice {
+  constructor(onTel) {
+    this.onTel = onTel; this.connected = true;
+    // denetleyici sabitleri (ESP32 yazılımıyla aynı)
+    this.KN = 2800; this.TAU = 0.6; this.LAM = 0.5; this.DMIN = 0.15; this.TS = 0.02;
+    this.KP = this.TAU / (this.KN * this.LAM); this.KI = 1 / (this.KN * this.LAM);
+    // gerçek "tesis" biraz farklı: PI bunu telafi etmeli
+    this.plant = { kn: 2650, tau: 0.75, rpm: 0, voc: 8.15, temp: 24 };
+    this.lid = true; this.locked = false; this.st = 0; this.err = 0; this.nref = 0; this.integ = 0; this.duty = 0;
+    this.set = { rpm: 1500, dur: 300, acc: 250, dec: 200, flags: 2 }; this.seq = 0; this.t0 = performance.now();
+    this.timerOn = false; this.timerStart = 0; this.stillMs = 0; this.openLoop = true; this.prevOpen = true;
+    this.stopKind = 0; this.accelStart = 0; this.stallMs = 0; this.lowMs = 0; this.bleLost = false;
+    this.vbat = 8.1;
+    this.iv1 = setInterval(() => this.step(), 20);
+    this.iv2 = setInterval(() => this.connected && this.onTel(this.pack()), 250);
+  }
+  now() { return performance.now() - this.t0; }
+  get running() { return this.st >= 1 && this.st <= 3; }
+  receive(b) {
+    const dv = new DataView(b.buffer);
+    switch (b[0]) {
+      case OP.SET:
+        if (this.st !== 0) return;
+        this.set = { rpm: clamp(dv.getUint16(1, true), 300, 2000), dur: clamp(dv.getUint16(3, true), 1, 5999),
+          acc: clamp(dv.getUint16(5, true), 50, 1000), dec: clamp(dv.getUint16(7, true), 50, 1000), flags: dv.getUint8(9) };
+        break;
+      case OP.START:
+        if (this.st !== 0) return;
+        if (!this.lid) { this.err = 9; return; }
+        if (this.vbat < 6.4) { this.err = 11; return; }
+        this.err = 0; this.locked = true; this.st = 1; this.nref = 0; this.integ = 0; this.accelStart = this.now();
+        this.timerOn = !(this.set.flags & 2); this.timerStart = this.now();
+        break;
+      case OP.STOP:
+        if (this.running) { this.st = 4; this.stopKind = 1; this.timerOn = false; }
+        break;
+      case OP.CLEAR: if (this.st === 0) this.err = 0; break;
+    }
+  }
+  fault(e) { this.err = e; this.st = 4; this.stopKind = 1; this.timerOn = false; this.duty = 0; this.integ = 0; }
+  beginStop() {
+    this.timerOn = false; const m = (this.set.flags >> 2) & 3;
+    if (m === 0) { this.st = 3; this.nref = Math.min(this.nref, this.plant.rpm); }
+    else { this.st = 4; this.stopKind = m; }
+  }
+  step() {
+    const p = this.plant, TS = this.TS, now = this.now();
+    // --- tesis (motor + rotor) ---
+    let drpm;
+    if (this.running) drpm = (p.kn * this.duty * this.vbat / 7.4 - p.rpm) / p.tau;
+    else if (this.st === 4 && this.stopKind === 2) drpm = -(p.rpm / 6 + 60);
+    else drpm = -(p.rpm / 0.35 + 120);
+    p.rpm = Math.max(0, p.rpm + drpm * TS);
+    p.voc -= 0.00012 * this.duty * TS * 10;
+    this.vbat += ((p.voc - 0.45 * this.duty) - this.vbat) * 0.1;
+    p.temp += ((24 + 32 * this.duty) - p.temp) * TS / 90;
+    const meas = p.rpm < 50 ? 0 : p.rpm * (1 + (Math.random() - 0.5) * 0.008);
+    this.stillMs = meas === 0 ? this.stillMs + 20 : 0;
+    const still = this.stillMs > 1500;
+
+    // --- güvenlik ---
+    if ((this.running || this.st === 4) && !this.lid && this.err !== 1) this.fault(1);
+    if (this.running) {
+      this.lowMs = this.vbat < 6.4 ? this.lowMs + 20 : 0;
+      if (this.lowMs > 500) this.fault(2);
+      if (p.temp > 70) this.fault(3);
+      if (meas > 2200) this.fault(8);
+      if (this.bleLost && !(this.set.flags & 1)) this.fault(4);
+      this.stallMs = (this.duty >= 0.5 && meas === 0) ? this.stallMs + 20 : 0;
+      if (this.stallMs > 2000) this.fault(5);
+    }
+    this.bleLost = false;
+
+    // --- durum makinesi ---
+    const S = this.set;
+    switch (this.st) {
+      case 0: this.duty = 0; this.nref = 0; if (still) this.locked = false; break;
+      case 1:
+        this.nref = Math.min(S.rpm, this.nref + S.acc * TS);
+        if (this.nref >= S.rpm && meas >= 0.97 * S.rpm) {
+          this.st = 2; if (!this.timerOn) { this.timerOn = true; this.timerStart = now; }
+        }
+        if (now - this.accelStart > (S.rpm / S.acc) * 1000 + 15000) this.fault(7);
+        break;
+      case 2: this.nref = S.rpm; break;
+      case 3: this.nref -= S.dec * TS; if (this.nref <= 300) { this.st = 4; this.stopKind = 1; } break;
+      case 4: this.duty = 0; this.nref = 0; if (still) { this.locked = false; this.st = 0; } break;
+    }
+    if (this.timerOn && (this.st === 1 || this.st === 2) && now - this.timerStart >= S.dur * 1000) this.beginStop();
+
+    // --- PI + ileri besleme ---
+    if (this.running) {
+      const vc = 7.4 / Math.max(this.vbat, 5), ff = (this.nref / this.KN) * vc;
+      const uMin = this.st === 3 ? 0 : this.DMIN;
+      if (meas < 300 || this.nref < 300) {
+        this.openLoop = true; this.integ = 0;
+        this.duty = clamp(this.st === 3 ? ff : Math.max(ff, this.DMIN), 0, 1);
+      } else {
+        const e = this.nref - meas;
+        if (this.openLoop) this.integ = this.duty - ff - this.KP * e;   // darbesiz geçiş
+        this.openLoop = false;
+        let u = ff + this.KP * e + this.integ;
+        if (!((u >= 1 && e > 0) || (u <= uMin && e < 0))) this.integ += this.KI * TS * e;
+        u = ff + this.KP * e + this.integ;
+        this.duty = clamp(u, uMin, 1);
+      }
+    } else this.openLoop = true;
+    this.meas = meas;
+  }
+  pack() {
+    const dv = new DataView(new ArrayBuffer(20));
+    let rem = 0xffff;
+    if (this.timerOn) rem = Math.max(0, Math.ceil(this.set.dur - (this.now() - this.timerStart) / 1000));
+    else if (this.st >= 3) rem = 0;
+    const flags = (this.lid ? F.LID : 0) | (this.locked ? F.LOCK : 0) | ((this.set.flags & 1) ? F.KEEP : 0) |
+      (this.openLoop && this.running ? F.OPEN : 0) | (this.vbat < 6.6 ? F.LOWB : 0) | (this.timerOn ? F.TIMER : 0);
+    dv.setUint16(0, this.seq++ & 0xffff, true); dv.setUint32(2, Math.round(this.now()), true);
+    dv.setUint8(6, this.st); dv.setUint8(7, flags); dv.setUint16(8, Math.round(this.nref), true);
+    dv.setUint16(10, Math.round(this.meas || 0), true); dv.setUint16(12, rem, true);
+    dv.setUint16(14, Math.round(this.vbat * 1000), true); dv.setInt16(16, Math.round(this.plant.temp * 10), true);
+    dv.setUint8(18, Math.round(this.duty * 100)); dv.setUint8(19, this.err);
+    return dv;
+  }
+}
+
+function startDemo() {
+  if (link && link.kind !== "demo") { addLog("Önce gerçek cihaz bağlantısını kesin.", "warn"); return; }
+  if (!sim) sim = new SimDevice(dv => onTelemetry(dv));
+  sim.connected = true;
+  link = { kind: "demo", send: async (b) => { await new Promise(r => setTimeout(r, 15 + Math.random() * 25)); sim.receive(b); } };
+  setConn("on", "Demo cihaz");
+  $("demoTools").classList.add("show");
+  addLog("Demo modu: sanal santrifüj (gerçek yazılımla aynı PI ve rampa mantığı).");
+  if (!tel || tel.state === 0) pushSettings();
+  updateButtons();
+}
+$("demoTools").addEventListener("click", e => {
+  const a = e.target.dataset.demo; if (!a || !sim) return;
+  if (a === "lid") { sim.lid = !sim.lid; addLog(sim.lid ? "Demo: kapak kapatıldı" : "Demo: kapak açıldı", "warn"); }
+  if (a === "batt") { sim.plant.voc = 6.5; addLog("Demo: batarya gerilimi düşürüldü", "warn"); }
+  if (a === "drop") {
+    if (!link) { startDemo(); return; }
+    sim.connected = false; sim.bleLost = true; link = null;
+    setConn("bad", "Bağlantı koptu"); updateButtons();
+    addLog("Demo: bağlantı koparıldı. 3 s sonra yeniden bağlanılacak.", "warn");
+    setTimeout(startDemo, 3000);
+  }
+});
+
+/* ========= Telemetri işleme ========= */
+const stats = { rx: 0, lost: 0, lastSeq: null, lat: [], times: [] };
+const series = [];          // grafik
+const csvRows = [];
+let lastState = null, lastErr = 0, sessionT0 = performance.now();
+
+function onTelemetry(dv) {
+  const t = decTel(dv); if (!t) return;
+  const nowMs = performance.now();
+  if (stats.lastSeq !== null) {
+    const gap = (t.seq - stats.lastSeq + 65536) % 65536;
+    if (gap > 1 && gap < 1000) stats.lost += gap - 1;
+  }
+  stats.lastSeq = t.seq; stats.rx++;
+  stats.times.push(nowMs); while (stats.times.length && nowMs - stats.times[0] > 5000) stats.times.shift();
+
+  // olaylar
+  if (lastState !== null && t.state !== lastState) {
+    const msg = { 0: "Rotor durdu, kapak kilidi açıldı", 1: "Çevrim başladı · hızlanıyor", 2: `Hedef devire ulaşıldı (${fmt(t.rpm)} RPM)`, 3: "Süre doldu · kontrollü yavaşlama", 4: "Durduruluyor" }[t.state];
+    addLog(msg);
+    if (t.state === 1) requestWake(); if (t.state === 0) releaseWake();
+  }
+  if (t.err && t.err !== lastErr) addLog("HATA: " + (ERRS[t.err] || "Kod " + t.err), "bad");
+  lastState = t.state; lastErr = t.err; tel = t;
+
+  const ts = (nowMs - sessionT0) / 1000;
+  series.push({ t: ts, rpm: t.rpm, ref: t.ref });
+  while (series.length && ts - series[0].t > 120) series.shift();
+  if (csvRows.length < 50000)
+    csvRows.push([new Date().toISOString(), t.seq, t.tms, t.state, t.ref, t.rpm, rcf(t.rpm, cfg.rOrt).toFixed(1),
+      t.remain === 0xffff ? "" : t.remain, t.vbat.toFixed(3), t.temp ?? "", t.duty, t.flags, t.err]);
+  renderLive();
+}
+
+function renderLive() {
+  const t = tel; if (!t) return;
+  const run = t.state >= 1 && t.state <= 3;
+  $("vRpm").textContent = fmt(t.rpm);
+  const target = devTarget ? devTarget.rpm : cfg.rpm;
+  $("vTgt").textContent = `Hedef ${fmt(target)} RPM · ref ${fmt(t.ref)}`;
+  $("rpmFill").style.width = clamp(t.rpm / 2000 * 100, 0, 100) + "%";
+  $("rpmMark").style.left = clamp(target / 2000 * 100, 0, 100) + "%";
+  $("vRcf").textContent = fmt(rcf(t.rpm, cfg.rOrt));
+  $("vRcfMax").textContent = fmt(rcf(t.rpm, cfg.rMax));
+  $("vDuty").textContent = t.duty;
+  $("vTemp").textContent = t.temp == null ? "—" : fmt(t.temp, 1);
+
+  const st = $("pState"); st.className = "pill " + (t.err ? "bad" : run ? "on" : t.state === 4 ? "warn" : "");
+  $("stateT").textContent = STATES[t.state] || "?";
+  $("pLoop").style.display = (t.flags & F.OPEN) ? "" : "none";
+  $("pKeep").style.display = (run && (t.flags & F.KEEP)) ? "" : "none";
+
+  const dur = devTarget ? devTarget.durS : cfg.durS;
+  if (t.remain === 0xffff) {
+    $("vRemain").textContent = mmss(dur);
+    $("tNote").textContent = run ? "Sayaç hedef devirde başlayacak" : "";
+    $("tFill").style.width = "0%";
+  } else {
+    $("vRemain").textContent = mmss(t.remain);
+    $("tNote").textContent = t.state >= 3 ? "Süre tamamlandı" : "";
+    $("tFill").style.width = clamp((1 - t.remain / dur) * 100, 0, 100) + "%";
+  }
+
+  const bat = $("pBat"); bat.className = "pill " + (t.vbat < 6.4 ? "bad" : (t.flags & F.LOWB) || t.vbat < 6.8 ? "warn" : "on");
+  $("pBatT").textContent = fmt(t.vbat, 2) + " V";
+  const lid = $("pLid"); const lidOk = t.flags & F.LID;
+  lid.className = "pill " + (lidOk ? "on" : "bad");
+  $("pLidT").textContent = lidOk ? ((t.flags & F.LOCK) ? "Kapak kilitli" : "Kapak kapalı") : "Kapak açık";
+
+  $("errBox").classList.toggle("show", !!t.err);
+  $("errBox").textContent = t.err ? (ERRS[t.err] || "Hata kodu " + t.err) : "";
+  $("btnClear").style.display = t.err && t.state === 0 ? "" : "none";
+  let w = "";
+  if (t.state === 4) w = "Rotor tamamen durana kadar kapak kilitli kalır. Kapağı zorlamayın.";
+  else if (!lidOk && t.state === 0) w = "Kapak açık. Başlatmak için kapağı kapatın.";
+  else if (t.flags & F.ESTOP) w = "Acil durdurma basılı; motor beslemesi kesik.";
+  $("warnBox").textContent = w; $("warnBox").classList.toggle("show", !!w);
+
+  updateButtons(); updateStats(); drawChart();
+}
+
+function updateButtons() {
+  const t = tel, connected = !!link && link.online !== false, dev = !!link && link.kind !== "demo";
+  const idle = !t || t.state === 0;
+  const canStart = connected && t && idle && (t.flags & F.LID) && t.vbat >= 6.4 && !(t.flags & F.ESTOP);
+  $("btnStart").disabled = !canStart;
+  $("btnStop").disabled = !(connected && t && t.state >= 1 && t.state <= 3);
+  $("btnConnect").textContent = dev ? "Bağlantıyı kes" : "Cihaza bağlan";
+  $("btnConnect").style.display = link && link.kind === "demo" ? "none" : "";
+  $("btnDemo").style.display = dev ? "none" : "";
+  $("btnDemo").textContent = link && link.kind === "demo" ? "Demoyu kapat" : "Demo modu";
+  lockSettings(!!(connected && t && t.state !== 0));
+}
+
+function updateStats() {
+  $("stRx").textContent = fmt(stats.rx);
+  const tot = stats.rx + stats.lost;
+  $("stLoss").textContent = tot ? fmt(stats.lost / tot * 100, 2) + " %" : "0 %";
+  $("stHz").textContent = stats.times.length > 1 ? fmt((stats.times.length - 1) / ((stats.times.at(-1) - stats.times[0]) / 1000), 1) : "—";
+  $("stLat").textContent = stats.lat.length ? fmt(stats.lat.reduce((a, b) => a + b, 0) / stats.lat.length) : "—";
+}
+
+/* ========= Grafik ========= */
+function drawChart() {
+  const cv = $("chart"), dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const L = 40, R = 8, T = 8, B = 18, pw = W - L - R, ph = H - T - B, yMax = 2200;
+  c.font = "11px system-ui"; c.fillStyle = "#8a9aa3"; c.strokeStyle = "#26323a"; c.lineWidth = 1;
+  for (let v = 0; v <= 2000; v += 500) {
+    const y = T + ph - v / yMax * ph; c.beginPath(); c.moveTo(L, y); c.lineTo(L + pw, y); c.stroke();
+    c.textAlign = "right"; c.fillText(v, L - 6, y + 4);
+  }
+  if (series.length < 2) return;
+  const tEnd = series.at(-1).t, span = clamp(tEnd - series[0].t, 30, 120), tStart = tEnd - span;
+  const X = t => L + (t - tStart) / span * pw, Y = v => T + ph - clamp(v, 0, yMax) / yMax * ph;
+  c.textAlign = "left"; c.fillText(`−${Math.round(span)} s`, L + 2, H - 4); c.textAlign = "right"; c.fillText("şimdi", L + pw, H - 4);
+  c.setLineDash([4, 3]); c.strokeStyle = "#8fb3ff"; c.lineWidth = 1.5; c.beginPath();
+  series.forEach((p, i) => i ? c.lineTo(X(p.t), Y(p.ref)) : c.moveTo(X(p.t), Y(p.ref))); c.stroke();
+  c.setLineDash([]); c.strokeStyle = "#35c9a8"; c.lineWidth = 2; c.beginPath();
+  series.forEach((p, i) => i ? c.lineTo(X(p.t), Y(p.rpm)) : c.moveTo(X(p.t), Y(p.rpm))); c.stroke();
+}
+window.addEventListener("resize", drawChart);
+
+/* ========= Kayıt ========= */
+function addLog(msg, cls = "") {
+  const li = document.createElement("li"); if (cls) li.className = cls;
+  const tm = document.createElement("time"); tm.textContent = new Date().toLocaleTimeString("tr-TR");
+  const sp = document.createElement("span"); sp.textContent = msg;
+  li.append(tm, sp); $("log").prepend(li);
+  while ($("log").children.length > 200) $("log").lastChild.remove();
+}
+$("btnCsv").onclick = () => {
+  const head = "pc_zaman,seq,t_ms,durum,n_ref_rpm,n_rpm,rcf_ort_g,kalan_s,vbat_v,sicaklik_c,gorev_pct,bayraklar,hata";
+  const blob = new Blob([head + "\n" + csvRows.map(r => r.join(",")).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `santrifuj_telemetri_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("btnResetLog").onclick = () => {
+  csvRows.length = 0; series.length = 0; Object.assign(stats, { rx: 0, lost: 0, lastSeq: null, lat: [], times: [] });
+  $("log").innerHTML = ""; updateStats(); drawChart();
+};
+
+/* ========= Ekranı açık tut ========= */
+let wake = null;
+async function requestWake() { try { wake = await navigator.wakeLock?.request("screen"); } catch {} }
+function releaseWake() { try { wake?.release(); } catch {} wake = null; }
+
+/* ========= Düğmeler ========= */
+function setConn(cls, text) { $("pConn").className = "pill " + cls; $("pConnT").textContent = text; }
+async function pushSettings() {
+  try { await sendCmd(encSet(cfg)); devTarget = { ...cfg }; } catch (e) { addLog("Ayar gönderilemedi: " + e.message, "bad"); }
+}
+$("btnStart").onclick = async () => {
+  if (!confirmBalance()) return;
+  try {
+    await sendCmd(encSet(cfg)); devTarget = { ...cfg };
+    await sendCmd(encStart(), `Başlat: ${fmt(cfg.rpm)} RPM · ${mmss(cfg.durS)} · hızlanma ${cfg.acc} RPM/s`);
+  } catch (e) { addLog("Komut gönderilemedi: " + e.message, "bad"); }
+};
+$("btnStop").onclick = async () => { try { await sendCmd(new Uint8Array([OP.STOP]), "Durdur (dinamik fren)"); } catch (e) { addLog("Durdurma gönderilemedi: " + e.message, "bad"); } };
+$("btnClear").onclick = async () => { try { await sendCmd(new Uint8Array([OP.CLEAR])); } catch {} };
+$("btnConnect").onclick = async () => {
+  if (link && link.kind === "wifi") {
+    if (tel && tel.state >= 1 && tel.state <= 3 && !(tel.flags & F.KEEP) &&
+        !window.confirm("Çevrim sürüyor. Bağlantıyı keserseniz cihaz motoru durduracak. Devam edilsin mi?")) return;
+    disconnectWifi(); return;
+  }
+  if (ON_DEVICE) { connectWifi(); return; }
+  if (link && link.kind === "ble") {
+    if (tel && tel.state >= 1 && tel.state <= 3 && !(tel.flags & F.KEEP) &&
+        !window.confirm("Çevrim sürüyor. Bağlantıyı keserseniz cihaz motoru durduracak. Devam edilsin mi?")) return;
+    manualDisconnect = true; bleDevice.gatt.disconnect(); link = null; setConn("", "Bağlı değil"); updateButtons(); return;
+  }
+  connectBle();
+};
+$("btnDemo").onclick = () => {
+  if (link && link.kind === "demo") {
+    link = null; sim.connected = false; $("demoTools").classList.remove("show");
+    setConn("", "Bağlı değil"); updateButtons(); return;
+  }
+  startDemo();
+};
+
+/* Dengesizlik kontrolü (Tablo 6: Δm ≤ 0,5 g, tek tüple çalışma yasak) */
+function confirmBalance() {
+  return window.confirm("Başlatmadan önce:\n\n• İki tüp terazide tartıldı, fark ≤ 0,5 g\n• Tüpler karşılıklı yuvalarda (tek tüple çalıştırma yasak)\n• Kapak kapalı, koruyucu kalkan yerinde\n\nOnaylıyor musunuz?");
+}
+
+/* ========= Yüklenebilir uygulama (PWA) =========
+   https (ör. GitHub Pages) üzerinden açıldığında: çevrimdışı çalışma + "Uygulamayı yükle". */
+let installEvt = null;
+if ("serviceWorker" in navigator && window.isSecureContext && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("btnInstall").style.display = ""; });
+$("btnInstall").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $("btnInstall").style.display = "none";
+};
+window.addEventListener("appinstalled", () => { $("btnInstall").style.display = "none"; addLog("Uygulama yüklendi. Ana ekrandaki 'Santrifüj' simgesiyle açabilirsiniz."); });
+
+/* ========= Başlangıç ========= */
+(function init() {
+  const res = $("resBand"); res.style.left = (600 / 2000 * 100) + "%"; res.style.width = (250 / 2000 * 100) + "%";
+  bindSettings(); renderSettings(); renderPresets(); drawChart();
+  if (ON_DEVICE) { $("subT").textContent = "Saha Lab Kiti · ESP-12F test kartı · Wi-Fi (çevrimdışı)"; connectWifi(); }
+  else if (!navigator.bluetooth) addLog("Not: Bu tarayıcıda Web Bluetooth yok. Gerçek cihaz için Chrome/Edge (Android, Windows, macOS) veya iPhone'da Bluefy kullanın. Demo modu her yerde çalışır.", "warn");
+})();
+</script>
+</body>
+</html>
