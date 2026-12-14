@@ -132,6 +132,12 @@
   table.cal td{padding:4px;border-bottom:1px solid var(--line)}
   table.cal input{padding:6px 8px}
   .shared{max-width:1180px;margin:0 auto;padding:0 16px 24px}
+  @media(max-width:520px){.tabs{gap:4px;padding:0 10px}.tabs button{font-size:13px;padding:10px 4px;gap:5px}}
+  #pBat{cursor:pointer}
+  .batbig{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .batbig .pct{font-size:64px;font-weight:700;line-height:1;letter-spacing:-1px}
+  .batbar{height:14px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:14px 0 4px}
+  .batbar div{height:100%;width:0;border-radius:99px;transition:width .3s,background .3s}
   .row-btns{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
@@ -152,6 +158,7 @@
   <button data-pane="cent" class="on"><span class="rdot"></span>Santrifüj</button>
   <button data-pane="1"><span class="rdot"></span>Karıştırıcı</button>
   <button data-pane="2"><span class="rdot"></span>Vorteks</button>
+  <button data-pane="bat"><span class="rdot"></span>Batarya</button>
 </nav>
 
 <main id="paneCent">
@@ -349,6 +356,53 @@
         <tbody id="axCalBody"></tbody>
       </table>
       <div class="row-btns" style="margin-top:12px"><button id="axCalCsv">Tabloyu CSV indir</button></div>
+    </div>
+  </section>
+</main>
+
+<!-- BATARYA -->
+<main id="paneBat" style="display:none">
+  <section class="live-col stack">
+    <div class="card">
+      <div class="state">
+        <span class="pill" id="btState"><span class="dot"></span><span id="btStateT" class="label">Ölçüm yok</span></span>
+        <span class="pill muted" id="btWhen">—</span>
+      </div>
+      <div class="batbig">
+        <span class="pct num" id="btPct">—</span>
+        <span class="muted num" id="btVolt">— V</span>
+      </div>
+      <div class="batbar"><div id="btFill"></div></div>
+      <div class="scale num"><span>%0 · 6,4 V kesme</span><span>%50</span><span>%100 · 8,4 V</span></div>
+      <div class="kv">
+        <div><b class="num" id="btRemain">—</b><span>Tahmini kalan süre</span></div>
+        <div><b class="num" id="btPow">—</b><span>Tahmini güç (W)</span></div>
+        <div><b class="num" id="btWh">—</b><span>Kalan kullanılabilir enerji (Wh)</span></div>
+        <div><b class="num" id="btCell">—</b><span>Hücre başına gerilim (V)</span></div>
+      </div>
+      <div class="alert bad" id="btErr"></div>
+      <div class="alert warn" id="btWarn"></div>
+      <div class="hint" id="btNote" style="margin-top:12px"></div>
+    </div>
+  </section>
+  <section class="stack">
+    <div class="card">
+      <h2>Gerilim geçmişi</h2>
+      <canvas id="batChart"></canvas>
+      <div class="legend"><span><i></i>Batarya gerilimi</span><span><i class="ref" style="background:repeating-linear-gradient(90deg,var(--bad) 0 4px,transparent 4px 7px)"></i>6,4 V kesme</span><span class="muted" id="btSpan">Son 4 saat</span></div>
+      <div class="row-btns" style="margin-top:12px">
+        <button id="btCsv">Batarya geçmişini CSV indir</button>
+        <button class="ghost" id="btClear">Geçmişi sil</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Batarya bilgileri</h2>
+      <div class="pair">
+        <div><label for="btMah">Hücre kapasitesi (mAh)</label><input type="number" id="btMah" min="500" max="10000" step="100" inputmode="numeric"></div>
+        <div><label for="btEta">Verim katsayısı η</label><input type="number" id="btEta" min="0.5" max="1" step="0.05" inputmode="decimal"></div>
+      </div>
+      <div class="hint">2S Li-ion (nominal 7,2 V). Enerji E = 7,2 V × kapasite; kullanılabilir enerji E·η (öneri Denk. 12: 3000 mAh → 21,6 Wh, η = 0,8 → 17,3 Wh).
+        Kalan süre = kalan kullanılabilir enerji / tahmini güç. Güç, çalışan modüllere göre öneri Tablo 5'in orta değerlerinden tahmin edilir (ölçülmemiş; T4'te doğrulanacak).</div>
     </div>
   </section>
 </main>
@@ -936,7 +990,9 @@ function onTelemetry(dv) {
       t.remain === 0xffff ? "" : t.remain, t.vbat.toFixed(3), t.temp ?? "", t.duty, t.flags, t.err,
       auxTel ? auxTel.m[1].state : "", auxTel ? auxTel.m[1].level : "", auxTel ? auxTel.m[1].duty : "",
       auxTel ? auxTel.m[2].state : "", auxTel ? auxTel.m[2].level : "", auxTel ? auxTel.m[2].duty : "", auxTel ? auxTel.err : ""]);
+  batOnTelemetry(t);
   renderLive();
+  batRender();
 }
 
 function renderLive() {
@@ -968,8 +1024,7 @@ function renderLive() {
     $("tFill").style.width = clamp((1 - t.remain / dur) * 100, 0, 100) + "%";
   }
 
-  const bat = $("pBat"); bat.className = "pill " + (t.vbat < 6.4 ? "bad" : (t.flags & F.LOWB) || t.vbat < 6.8 ? "warn" : "on");
-  $("pBatT").textContent = fmt(t.vbat, 2) + " V";
+  // batarya çipi batRender() içinde güncellenir
   const lid = $("pLid"); const lidOk = t.flags & F.LID;
   lid.className = "pill " + (lidOk ? "on" : "bad");
   $("pLidT").textContent = lidOk ? ((t.flags & F.LOCK) ? "Kapak kilitli" : "Kapak kapalı") : "Kapak açık";
@@ -997,7 +1052,7 @@ function updateButtons() {
   $("btnDemo").style.display = dev ? "none" : "";
   $("btnDemo").textContent = link && link.kind === "demo" ? "Demoyu kapat" : "Demo modu";
   lockSettings(!!(connected && t && t.state !== 0));
-  if (typeof renderTabs === "function" && $("tabs")) { renderTabs(); if (pane !== "cent") renderAux(); }
+  if (typeof renderTabs === "function" && $("tabs")) { renderTabs(); if (pane === "1" || pane === "2") renderAux(); batRender(); }
 }
 
 function updateStats() {
@@ -1083,7 +1138,7 @@ function onAux(dv) {
     if (a.err && a.err !== lastAux.err) addLog("HATA: " + (AUX_ERRS[a.err] || "Kod " + a.err), "bad");
   }
   lastAux = a; auxTel = a;
-  renderTabs(); if (pane !== "cent") renderAux();
+  renderTabs(); if (pane === "1" || pane === "2") renderAux();
 }
 
 function encAuxStart(m) {
@@ -1096,16 +1151,17 @@ function encAuxStart(m) {
 function renderTabs() {
   [...$("tabs").children].forEach(b => {
     const p = b.dataset.pane; b.classList.toggle("on", p === pane);
-    const run = p === "cent" ? !!(tel && tel.state >= 1) : !!(auxTel && auxTel.m[p].state > 0);
+    const run = p === "bat" ? false : p === "cent" ? !!(tel && tel.state >= 1) : !!(auxTel && auxTel.m[p].state > 0);
     b.classList.toggle("run", run);
   });
 }
 function showPane(p) {
   pane = p; store.set("sl_pane", p);
   $("paneCent").style.display = p === "cent" ? "" : "none";
-  $("paneAux").style.display = p === "cent" ? "none" : "";
+  $("paneAux").style.display = (p === "1" || p === "2") ? "" : "none";
+  $("paneBat").style.display = p === "bat" ? "" : "none";
   renderTabs();
-  if (p === "cent") drawChart(); else { renderAuxSettings(); renderAux(); }
+  if (p === "cent") drawChart(); else if (p === "bat") batRender(); else { renderAuxSettings(); renderAux(); }
 }
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) showPane(b.dataset.pane); });
 
@@ -1186,6 +1242,135 @@ function bindAux() {
   };
 }
 
+/* ========= Batarya ========= */
+// 2S Li-ion: hücre başına dinlenme gerilimi -> doluluk (%) yaklaşık eğrisi
+const OCV = [[3.20, 0], [3.45, 3], [3.61, 5], [3.69, 10], [3.71, 15], [3.73, 20], [3.75, 25], [3.77, 30], [3.79, 35],
+  [3.80, 40], [3.82, 45], [3.84, 50], [3.85, 55], [3.87, 60], [3.91, 65], [3.95, 70], [3.98, 75], [4.02, 80],
+  [4.08, 85], [4.11, 90], [4.15, 95], [4.20, 100]];
+function socFromPack(v) {
+  const c = v / 2;
+  if (c <= OCV[0][0]) return 0;
+  for (let i = 1; i < OCV.length; i++)
+    if (c <= OCV[i][0]) { const [v0, s0] = OCV[i - 1], [v1, s1] = OCV[i]; return s0 + (s1 - s0) * (c - v0) / (v1 - v0); }
+  return 100;
+}
+let batCfg = Object.assign({ mAh: 3000, eta: 0.8 }, store.get("sl_bat", {}));
+let batHist = store.get("sl_bathist", []);      // [{t, v, load}] — son 4 saat
+let batLast = store.get("sl_batlast", null);    // {t, v, soc}
+let batRest = null, lastLoadMs = 0, batSame = 0, batPrevV = null, lastHistMs = 0, lastSaveMs = 0;
+
+function loadNow() {
+  const cent = tel && tel.state >= 1 && tel.state <= 4 && tel.duty > 0;
+  const ax = auxTel && (auxTel.m[1].state > 0 || auxTel.m[2].state > 0);
+  return !!(cent || ax);
+}
+// Öneri Tablo 5 orta değerlerinden kaba güç modeli [W] (ölçülmemiş)
+function estPower() {
+  let p = 0.5;                                                     // elektronik
+  if (tel && tel.state >= 1 && tel.state <= 3) p += 10.75 * Math.pow(Math.max(tel.rpm, 300) / 2000, 2) + 0.5;
+  if (auxTel) {
+    if (auxTel.m[1].state > 0) p += 0.3 + 1.7 * auxTel.m[1].level / 10;
+    if (auxTel.m[2].state > 0) p += 0.2 + 1.3 * auxTel.m[2].level / 10;
+  }
+  return p;
+}
+function batOnTelemetry(t) {
+  const now = Date.now(), load = loadNow();
+  if (load) lastLoadMs = now;
+  batSame = (batPrevV !== null && Math.abs(t.vbat - batPrevV) < 0.0005) ? batSame + 1 : 0; batPrevV = t.vbat;
+  const soc = socFromPack(t.vbat);
+  if (!load && now - lastLoadMs > 5000) batRest = { t: now, v: t.vbat, soc };   // motorlar 5 s durgunken: dinlenme değeri
+  batLast = { t: now, v: t.vbat, soc: batRest ? batRest.soc : soc };
+  if (now - lastHistMs >= 5000) {
+    lastHistMs = now;
+    batHist.push({ t: now, v: +t.vbat.toFixed(3), load: load ? 1 : 0 });
+    while (batHist.length && now - batHist[0].t > 4 * 3600e3) batHist.shift();
+    store.set("sl_batlast", batLast);
+  }
+  if (now - lastSaveMs >= 30000) { lastSaveMs = now; store.set("sl_bathist", batHist); store.set("sl_batlast", batLast); }
+}
+function batRender() {
+  // başlık çipi
+  const L = batLast, live = !!(link && link.online !== false && tel);
+  if (L) {
+    const lvl = L.v < 6.4 ? "bad" : L.v < 6.8 ? "warn" : "on";
+    $("pBat").className = "pill " + (live ? lvl : "");
+    $("pBatT").textContent = `%${fmt(L.soc)} · ${fmt(L.v, 2)} V`;
+  }
+  if (pane !== "bat") return;
+  if (!L) {
+    $("btStateT").textContent = "Ölçüm yok"; $("btWhen").textContent = "Cihaza bağlanınca görünür";
+    return;
+  }
+  const v = live ? tel.vbat : L.v, load = live && loadNow();
+  const soc = load && batRest ? batRest.soc : socFromPack(v);
+  const lvl = v < 6.4 ? "bad" : v < 6.8 ? "warn" : "on";
+  $("btState").className = "pill " + (live ? lvl : "");
+  $("btStateT").textContent = !live ? "Son bilinen durum" : v < 6.4 ? "Kritik — motorlar durdurulur" : v < 6.6 ? "Düşük" : load ? "Yük altında" : "Dinlenmede";
+  $("btWhen").textContent = live ? "Canlı" : "Son ölçüm: " + new Date(L.t).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
+  $("btPct").textContent = "%" + fmt(soc);
+  $("btVolt").textContent = `${fmt(v, 2)} V${load ? " (yük altında)" : ""}`;
+  const fill = $("btFill"); fill.style.width = clamp(soc, 0, 100) + "%";
+  fill.style.background = soc < 20 ? "var(--bad)" : soc < 50 ? "var(--warn)" : "var(--ok)";
+  $("btCell").textContent = fmt(v / 2, 2);
+  const whUse = 7.2 * batCfg.mAh / 1000 * batCfg.eta * soc / 100;
+  $("btWh").textContent = fmt(whUse, 1);
+  if (live) {
+    const p = estPower(); $("btPow").textContent = "≈ " + fmt(p, 1);
+    const h = whUse / p;
+    $("btRemain").textContent = h >= 1 ? `≈ ${Math.floor(h)} sa ${Math.round((h % 1) * 60)} dk` : `≈ ${Math.round(h * 60)} dk`;
+  } else { $("btPow").textContent = "—"; $("btRemain").textContent = "—"; }
+  const err = live && v < 6.4 ? "Batarya kesme gerilimi (6,4 V) altında. Motorlar durdurulur; bataryayı şarj edin." : "";
+  $("btErr").textContent = err; $("btErr").classList.toggle("show", !!err);
+  let w = "";
+  if (live && batSame > 20 && Math.abs(v - 7.4) < 0.001) w = "Gerilim sabit 7,40 V görünüyor: ölçüm devresi bağlı olmayabilir (ESP-12F'de VBAT_CONNECTED = false).";
+  else if (live && v >= 6.4 && v < 6.6) w = "Batarya düşük. Uzun bir santrifüj çevrimi başlatmadan önce şarj edin.";
+  $("btWarn").textContent = w; $("btWarn").classList.toggle("show", !!w);
+  $("btNote").textContent = load
+    ? "Motorlar çalışırken gerilim geçici olarak düşer; yüzde, motorlar son durduğundaki dinlenme değerinden gösterilir."
+    : "Yüzde, hücre gerilimi–doluluk eğrisinden tahmin edilir; en doğru değer motorlar en az birkaç saniye durduktan sonra okunur.";
+  drawBatChart();
+}
+function drawBatChart() {
+  const cv = $("batChart"); if (!cv || pane !== "bat") return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const Lm = 40, Rm = 8, T = 8, B = 18, pw = W - Lm - Rm, ph = H - T - B, y0 = 6.0, y1 = 8.6;
+  const Y = v => T + ph - (clamp(v, y0, y1) - y0) / (y1 - y0) * ph;
+  c.font = "11px system-ui"; c.fillStyle = "#5f707b"; c.strokeStyle = "#e3e9ee"; c.lineWidth = 1;
+  for (const v of [6.0, 6.5, 7.0, 7.5, 8.0, 8.5]) {
+    c.beginPath(); c.moveTo(Lm, Y(v)); c.lineTo(Lm + pw, Y(v)); c.stroke();
+    c.textAlign = "right"; c.fillText(v.toFixed(1).replace(".", ","), Lm - 6, Y(v) + 4);
+  }
+  c.setLineDash([4, 3]); c.strokeStyle = "#d64545"; c.beginPath(); c.moveTo(Lm, Y(6.4)); c.lineTo(Lm + pw, Y(6.4)); c.stroke(); c.setLineDash([]);
+  if (batHist.length < 2) { c.textAlign = "center"; c.fillText("Henüz yeterli veri yok", Lm + pw / 2, T + ph / 2); return; }
+  const tEnd = batHist.at(-1).t, span = clamp(tEnd - batHist[0].t, 10 * 60e3, 4 * 3600e3), tStart = tEnd - span;
+  const X = t => Lm + (t - tStart) / span * pw;
+  $("btSpan").textContent = span >= 3600e3 ? `Son ${fmt(span / 3600e3, 1)} saat` : `Son ${Math.round(span / 60e3)} dk`;
+  c.textAlign = "left"; c.fillText(new Date(tStart).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }), Lm + 2, H - 4);
+  c.textAlign = "right"; c.fillText(new Date(tEnd).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }), Lm + pw, H - 4);
+  c.strokeStyle = "#0e9f86"; c.lineWidth = 2; c.beginPath();
+  let started = false, prevT = 0;
+  for (const p of batHist) {
+    if (p.t < tStart) continue;
+    if (!started || p.t - prevT > 60e3) { c.moveTo(X(p.t), Y(p.v)); started = true; } else c.lineTo(X(p.t), Y(p.v));
+    prevT = p.t;
+  }
+  c.stroke();
+}
+function bindBat() {
+  $("btMah").value = batCfg.mAh; $("btEta").value = batCfg.eta;
+  $("btMah").addEventListener("change", e => { batCfg.mAh = clamp(+e.target.value || 3000, 500, 10000); store.set("sl_bat", batCfg); batRender(); });
+  $("btEta").addEventListener("change", e => { batCfg.eta = clamp(+e.target.value || 0.8, 0.5, 1); store.set("sl_bat", batCfg); batRender(); });
+  $("btCsv").onclick = () => saveCsv("batarya_gecmisi", "zaman,vbat_v,doluluk_pct,yuk\n" +
+    batHist.map(p => [new Date(p.t).toISOString(), p.v, socFromPack(p.v).toFixed(0), p.load].join(",")).join("\n"));
+  $("btClear").onclick = () => { if (!window.confirm("Batarya geçmişi silinsin mi?")) return; batHist = []; store.set("sl_bathist", batHist); batRender(); };
+  $("pBat").addEventListener("click", () => showPane("bat"));
+  window.addEventListener("resize", drawBatChart);
+}
+
 /* ========= Ekranı açık tut ========= */
 let wake = null;
 async function requestWake() { try { wake = await navigator.wakeLock?.request("screen"); } catch {} }
@@ -1254,7 +1439,7 @@ window.addEventListener("appinstalled", () => { $("btnInstall").style.display = 
 /* ========= Başlangıç ========= */
 (function init() {
   const res = $("resBand"); res.style.left = (600 / 2000 * 100) + "%"; res.style.width = (250 / 2000 * 100) + "%";
-  bindSettings(); renderSettings(); renderPresets(); bindAux(); showPane(pane);
+  bindSettings(); renderSettings(); renderPresets(); bindAux(); bindBat(); showPane(["cent", "1", "2", "bat"].includes(pane) ? pane : "cent"); batRender();
   if (ANDROID) { $("subT").textContent = "Santrifüj · Karıştırıcı · Vorteks · Android BLE"; }
   else if (ON_DEVICE) { $("subT").textContent = "ESP-12F test kartı · Wi-Fi (çevrimdışı)"; connectWifi(); }
   else if (!navigator.bluetooth) addLog("Not: Bu tarayıcıda Web Bluetooth yok. Gerçek cihaz için Chrome/Edge (Android, Windows, macOS) veya iPhone'da Bluefy kullanın. Demo modu her yerde çalışır.", "warn");
