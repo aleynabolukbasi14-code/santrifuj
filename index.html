@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1316">
+<meta name="theme-color" content="#f3f6f8">
 <title>Saha Lab Kiti · Kontrol</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Santrifüj">
+<meta name="apple-mobile-web-app-title" content="Saha Lab">
 <style>
   :root{
-    --bg:#0e1316; --panel:#151c21; --panel2:#1b242a; --line:#26323a;
-    --text:#e6edf0; --muted:#8a9aa3; --accent:#35c9a8; --accent-d:#1f8a73;
-    --ref:#8fb3ff; --warn:#f2b544; --bad:#ef5b5b; --ok:#4fd18b;
+    --bg:#f3f6f8; --panel:#ffffff; --panel2:#eef2f5; --line:#dde4ea;
+    --text:#17232b; --muted:#5f707b; --accent:#0e9f86; --accent-d:#0b7d69;
+    --ref:#3d6fd9; --warn:#c27c0e; --bad:#d64545; --ok:#1f9d5c;
     --r:14px;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);
     font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
   .num{font-variant-numeric:tabular-nums}
-  header{position:sticky;top:0;z-index:5;background:rgba(14,19,22,.94);backdrop-filter:blur(8px);
+  header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);
     border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
   header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:450}
@@ -34,15 +34,15 @@
   .pill.warn .dot{background:var(--warn)} .pill.bad .dot{background:var(--bad)}
   button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
     background:var(--panel2);padding:9px 14px}
-  button:hover:not(:disabled){border-color:#3a4a55}
+  button:hover:not(:disabled){border-color:#b8c5ce}
   button:disabled{opacity:.45;cursor:not-allowed}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#04211a;font-weight:650}
-  button.danger{background:var(--bad);border-color:var(--bad);color:#2a0505;font-weight:700}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#ffffff;font-weight:650}
+  button.danger{background:var(--bad);border-color:var(--bad);color:#ffffff;font-weight:700}
   button.ghost{background:transparent}
   main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr}
   @media(min-width:960px){main{grid-template-columns:1.05fr .95fr;align-items:start}
     .live-col{position:sticky;top:76px}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:0 1px 3px rgba(16,32,40,.05)}
   .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:600}
   .stack{display:grid;gap:16px}
   /* canlı gösterge */
@@ -55,7 +55,7 @@
   .bar{position:relative;height:10px;background:var(--panel2);border-radius:99px;margin:14px 0 4px;overflow:visible}
   .bar .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent);border-radius:99px;transition:width .2s}
   .bar .mark{position:absolute;top:-4px;width:2px;height:18px;background:var(--ref);left:0}
-  .bar .res{position:absolute;top:0;bottom:0;background:rgba(242,181,68,.18);border-radius:2px}
+  .bar .res{position:absolute;top:0;bottom:0;background:rgba(194,124,14,.18);border-radius:2px}
   .scale{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
   .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
   @media(max-width:520px){.kv{grid-template-columns:repeat(2,1fr)}}
@@ -73,8 +73,8 @@
   .legend i.ref{background:repeating-linear-gradient(90deg,var(--ref) 0 4px,transparent 4px 7px)}
   .alert{border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px;display:none}
   .alert.show{display:block}
-  .alert.bad{background:rgba(239,91,91,.12);border:1px solid rgba(239,91,91,.5)}
-  .alert.warn{background:rgba(242,181,68,.10);border:1px solid rgba(242,181,68,.45)}
+  .alert.bad{background:rgba(214,69,69,.07);border:1px solid rgba(214,69,69,.45);color:#8f2424}
+  .alert.warn{background:rgba(194,124,14,.07);border:1px solid rgba(194,124,14,.4);color:#6e4a06}
   .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
   .controls button{padding:15px;font-size:17px}
   /* ayarlar */
@@ -110,7 +110,7 @@
   .log{max-height:220px;overflow:auto;font-size:13px;margin:0;padding:0;list-style:none}
   .log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
   .log li time{color:var(--muted);flex:none}
-  .log li.bad{color:#ffb3b3} .log li.warn{color:#ffd98a}
+  .log li.bad{color:#b23636} .log li.warn{color:#8a5a00}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:12px;color:var(--muted);margin-bottom:12px}
   @media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
   .stats b{display:block;color:var(--text);font-size:16px}
@@ -122,8 +122,8 @@
   .tabs{max-width:1180px;margin:12px auto 0;padding:0 16px;display:flex;gap:6px}
   .tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 8px;font-weight:600;
     color:var(--muted);background:var(--panel);border-radius:12px}
-  .tabs button.on{color:var(--text);border-color:var(--accent);background:var(--panel2)}
-  .tabs .rdot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:none;box-shadow:0 0 0 3px rgba(79,209,139,.18)}
+  .tabs button.on{color:var(--accent-d);border-color:var(--accent);background:#e6f6f2}
+  .tabs .rdot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:none;box-shadow:0 0 0 3px rgba(31,157,92,.2)}
   .tabs button.run .rdot{display:inline-block}
   .lvl{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
   .lvl b{font-size:34px;font-weight:700}
@@ -885,7 +885,7 @@ function startDemo() {
   link = { kind: "demo", send: async (b) => { await new Promise(r => setTimeout(r, 15 + Math.random() * 25)); sim.receive(b); } };
   setConn("on", "Demo cihaz");
   $("demoTools").classList.add("show");
-  addLog("Demo modu: sanal santrifüj (gerçek yazılımla aynı PI ve rampa mantığı).");
+  addLog("Demo modu: sanal cihaz (santrifüj, karıştırıcı ve vorteks; gerçek yazılımla aynı kontrol mantığı).");
   if (!tel || tel.state === 0) pushSettings();
   updateButtons();
 }
@@ -1015,7 +1015,7 @@ function drawChart() {
   if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
   const L = 40, R = 8, T = 8, B = 18, pw = W - L - R, ph = H - T - B, yMax = 2200;
-  c.font = "11px system-ui"; c.fillStyle = "#8a9aa3"; c.strokeStyle = "#26323a"; c.lineWidth = 1;
+  c.font = "11px system-ui"; c.fillStyle = "#5f707b"; c.strokeStyle = "#e3e9ee"; c.lineWidth = 1;
   for (let v = 0; v <= 2000; v += 500) {
     const y = T + ph - v / yMax * ph; c.beginPath(); c.moveTo(L, y); c.lineTo(L + pw, y); c.stroke();
     c.textAlign = "right"; c.fillText(v, L - 6, y + 4);
@@ -1024,9 +1024,9 @@ function drawChart() {
   const tEnd = series.at(-1).t, span = clamp(tEnd - series[0].t, 30, 120), tStart = tEnd - span;
   const X = t => L + (t - tStart) / span * pw, Y = v => T + ph - clamp(v, 0, yMax) / yMax * ph;
   c.textAlign = "left"; c.fillText(`−${Math.round(span)} s`, L + 2, H - 4); c.textAlign = "right"; c.fillText("şimdi", L + pw, H - 4);
-  c.setLineDash([4, 3]); c.strokeStyle = "#8fb3ff"; c.lineWidth = 1.5; c.beginPath();
+  c.setLineDash([4, 3]); c.strokeStyle = "#3d6fd9"; c.lineWidth = 1.5; c.beginPath();
   series.forEach((p, i) => i ? c.lineTo(X(p.t), Y(p.ref)) : c.moveTo(X(p.t), Y(p.ref))); c.stroke();
-  c.setLineDash([]); c.strokeStyle = "#35c9a8"; c.lineWidth = 2; c.beginPath();
+  c.setLineDash([]); c.strokeStyle = "#0e9f86"; c.lineWidth = 2; c.beginPath();
   series.forEach((p, i) => i ? c.lineTo(X(p.t), Y(p.rpm)) : c.moveTo(X(p.t), Y(p.rpm))); c.stroke();
 }
 window.addEventListener("resize", drawChart);

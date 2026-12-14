@@ -1,5 +1,5 @@
 // Santrifüj Kontrol — çevrimdışı önbellek. Uygulamayı güncellediğinizde SURUM'u artırın.
-const SURUM = "santrifuj-v2";
+const SURUM = "santrifuj-v3";
 const DOSYALAR = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
                   "icon-maskable-512.png", "apple-touch-icon.png"];
 self.addEventListener("install", (e) => {
